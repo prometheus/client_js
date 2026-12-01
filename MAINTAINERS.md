@@ -1,8 +1,10 @@
+<!-- Generated from https://github.com/prometheus/org-infra/blob/main/team-members.yaml; edit the catalog instead. -->
+
 # Maintainers
 
-- Jason Marshall @jdmarshall
-- Zach Bjornson <zbbjornson@gmail.com> @zbjornson
+* Jason Marshall @jdmarshall
+* Zach Bjornson <zbbjornson@gmail.com> @zbjornson
 
-# Emeritus
+## Emeritus
 
-- Simon Nyberg @siimon
+* Simon Nyberg @siimon
