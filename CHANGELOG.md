@@ -13,6 +13,10 @@ project adheres to [Semantic Versioning](http://semver.org/).
 - `reset()` changes that may require modifications to custom Metrics:
   - it is no longer called in the middle of the constructor
   - it now defaults to clearing the labelMap
+- OpenMetrics scrapes no longer mutate `Counter.name` in place to strip `_total`, which changes exposed names for counters ending in `_total` (#868):
+  - Counters registered in both OpenMetrics and Prometheus registries (or switched to Prometheus via `setContentType()`) now keep `foo_total` in Prometheus output and `getMetricsAsJSON()` after an OpenMetrics scrape, instead of losing `_total` (`foo`)
+  - `getSingleMetricAsString()` and `getMetricsAsString()` on an OpenMetrics registry now expose `foo_total` (with `# HELP`/`# TYPE` family name `foo`) instead of `foo_total_total` when called before `metrics()`
+- TypeScript: `RegistryContentType` now includes `; escaping=<scheme>` variants, so `Registry#contentType` and top-level `contentType` are no longer assignable to `PrometheusContentType | OpenMetricsContentType`; use `RegistryContentType` (or `string`) instead (#868)
 
 ### Changed
 
@@ -31,6 +35,7 @@ project adheres to [Semantic Versioning](http://semver.org/).
 
 - Record cluster and worker thread scrape failures in internal histograms,
   including timeouts, worker-reported errors, and failures with no known worker errors.
+- Support OpenMetrics 2.0 (`2.0.0` and `2.0.0-rc`) Gauge/Counter exposition, `# UNIT` metadata, and HTTP `Accept` header content negotiation (`Registry.negotiate` / `negotiateAccept`) (#868)
 
 ## [0.16.0] - 2026-08-24
 
