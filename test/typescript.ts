@@ -13,6 +13,7 @@
 // limitations under the License.
 
 import {
+	collectDefaultMetrics,
 	Counter,
 	Pushgateway,
 	Registry,
@@ -31,6 +32,11 @@ const counter = new Counter({
 });
 
 const metricsText: Promise<string> = registry.getMetricsAsString(counter);
+
+function startDefaultMetrics(): () => void {
+	return collectDefaultMetrics({ register: registry });
+}
+void startDefaultMetrics;
 const gatewayWithRegistry = new Pushgateway('http://127.0.0.1:9091', registry);
 const gatewayWithOptionsAndRegistry = new Pushgateway(
 	'http://127.0.0.1:9091',

@@ -29,6 +29,7 @@ project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Added
 
+- `collectDefaultMetrics()` returns a function that stops its timer and monitors and unregisters its metrics. Its return type changes from `void` to `() => void` (Fixes [#883](https://github.com/prometheus/client_js/issues/883))
 - Record cluster and worker thread scrape failures in internal histograms,
   including timeouts, worker-reported errors, and failures with no known worker errors.
 
