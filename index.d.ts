@@ -913,10 +913,11 @@ export const collectDefaultMetrics: {
 	/**
 	 * Configure default metrics
 	 * @param config Configuration object for default metrics collector
+	 * @returns A function that stops the collectors and unregisters their metrics
 	 */
 	<T extends RegistryContentType>(
 		config?: DefaultMetricsCollectorConfiguration<T>,
-	): void;
+	): () => void;
 	/** All available default metrics */
 	metricsList: string[];
 };

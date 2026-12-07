@@ -98,6 +98,17 @@ const collectDefaultMetrics = client.collectDefaultMetrics;
 collectDefaultMetrics();
 ```
 
+Event loop utilization is sampled on a timer, and event loop lag and GC use
+`perf_hooks` monitors. `collectDefaultMetrics` returns a function that stops
+these and unregisters the metrics it registered, for example on shutdown or
+between tests:
+
+```js
+const stop = collectDefaultMetrics();
+// ...
+stop();
+```
+
 ### Custom Metrics
 
 All metric types have two mandatory parameters: `name` and `help`. Refer to
