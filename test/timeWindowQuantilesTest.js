@@ -88,5 +88,50 @@ describe('timeWindowQuantiles', () => {
 				expect(td.centroids.size).toEqual(0);
 			});
 		});
+
+		it('should rotate past several buckets in one step', () => {
+			instance.push(1);
+			jest.advanceTimersByTime(2500);
+			instance.percentile(0.5);
+			expect(instance.currentBuffer).toEqual(2);
+			expect(instance.lastRotateTimestampMillis).toEqual(2000);
+			expect(instance.ringBuffer[0].centroids.size).toEqual(0);
+			expect(instance.ringBuffer[1].centroids.size).toEqual(0);
+			expect(instance.percentile(0.5)).toEqual(1);
+		});
+
+		it('should not rotate before more than a bucket duration has passed', () => {
+			jest.advanceTimersByTime(1000);
+			instance.percentile(0.5);
+			expect(instance.currentBuffer).toEqual(0);
+			jest.advanceTimersByTime(1000);
+			instance.percentile(0.5);
+			expect(instance.currentBuffer).toEqual(1);
+			expect(instance.lastRotateTimestampMillis).toEqual(1000);
+		});
+
+		it('should handle a large clock jump without stepping each bucket', () => {
+			// E.g. created while Date was faked at epoch 0, then used with the
+			// real clock: about 1.8e9 bucket durations have passed.
+			instance.push(1);
+			const jump = 1_800_000_000_500;
+			jest.advanceTimersByTime(jump);
+
+			// The fake timers also fake hrtime and performance, so time the
+			// call with the real system clock.
+			const started = jest.getRealSystemTime();
+			expect(instance.size()).toEqual(0);
+			expect(jest.getRealSystemTime() - started).toBeLessThan(1000);
+
+			const rotations = Math.ceil(jump / 1000) - 1;
+			expect(instance.currentBuffer).toEqual(rotations % 5);
+			expect(instance.lastRotateTimestampMillis).toEqual(rotations * 1000);
+			instance.ringBuffer.forEach(td => {
+				expect(td.centroids.size).toEqual(0);
+			});
+
+			instance.push(2);
+			expect(instance.percentile(0.5)).toEqual(2);
+		});
 	});
 });

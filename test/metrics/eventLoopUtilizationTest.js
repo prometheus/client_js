@@ -89,6 +89,32 @@ describe('eventLoopUtilization', () => {
 			expect(le1Bucket.value).toEqual(count.value);
 		}
 	});
+
+	it('should not catch up on a replaced process.hrtime', async () => {
+		// Fake timers (e.g. @sinonjs/fake-timers) can replace process.hrtime
+		// while the collector starts. A start time near zero must not turn the
+		// first tick into one observation per interval of the host uptime.
+		const hrtime = jest
+			.spyOn(process, 'hrtime')
+			.mockImplementation(() => [0, 0]);
+		try {
+			elu(register, { eventLoopUtilizationTimeout: 50 });
+		} finally {
+			hrtime.mockRestore();
+		}
+
+		await sleep(250);
+
+		const histogram = await register
+			.getSingleMetric('nodejs_eventloop_utilization_histogram')
+			.get();
+		const count = histogram.values.find(
+			v => v.metricName === 'nodejs_eventloop_utilization_histogram_count',
+		).value;
+		// About 250 / 50 = 5 observations, with room for slow CI.
+		expect(count).toBeGreaterThan(0);
+		expect(count).toBeLessThanOrEqual(20);
+	});
 });
 
 async function blockEventLoop(ratio, ms) {
