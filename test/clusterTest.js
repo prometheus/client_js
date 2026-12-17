@@ -27,11 +27,11 @@ const GOODBYE = '@prometheus-io/client:goodbye';
 const CLUSTER_WORKER_SCRAPE_FAILURES =
 	'prom_client_cluster_worker_scrape_failures';
 
-function metric(value) {
+function metric(value, type = 'gauge') {
 	return {
 		help: 'test metric',
 		name: 'test_metric',
-		type: 'gauge',
+		type,
 		values: [{ labels: {}, value }],
 		aggregator: 'sum',
 	};
@@ -384,11 +384,52 @@ describe.each([
 			expect(metrics).toContain(`${CLUSTER_WORKER_SCRAPE_FAILURES}_sum 1\n`);
 		});
 
-		it('accumulate stats from terminated workers', async () => {
+		it('accumulate cumulative stats from terminated workers', async () => {
 			const originalWorkers = cluster.workers;
 			const registry = new AggregatorRegistry(regType);
 			const worker = {
 				id: 37,
+				isConnected: () => true,
+				send: jest.fn(),
+			};
+
+			cluster.workers = [worker];
+
+			const metrics = new Promise(resolve => {
+				worker.send.mockImplementationOnce(message => {
+					resolve(message.metrics);
+				});
+			});
+
+			try {
+				cluster.emit('message', worker, { type: ANNOUNCEMENT });
+
+				await discovery;
+
+				cluster.emit('message', worker, {
+					type: GOODBYE,
+					requestId: 0,
+					metrics: [[metric(0.654321, 'counter')]],
+				});
+
+				await metrics;
+
+				const result = registry.clusterMetrics();
+				const expected =
+					regType === Registry.OPENMETRICS_CONTENT_TYPE
+						? 'test_metric_total 0.654321'
+						: 'test_metric 0.654321';
+				await expect(result).resolves.toContain(expected);
+			} finally {
+				cluster.workers = originalWorkers;
+			}
+		});
+
+		it('does not retain gauges from terminated workers', async () => {
+			const originalWorkers = cluster.workers;
+			const registry = new AggregatorRegistry(regType);
+			const worker = {
+				id: 38,
 				isConnected: () => true,
 				send: jest.fn(),
 			};
@@ -415,7 +456,7 @@ describe.each([
 				await metrics;
 
 				const result = registry.clusterMetrics();
-				await expect(result).resolves.toContain('test_metric 0.654321');
+				await expect(result).resolves.not.toContain('test_metric');
 			} finally {
 				cluster.workers = originalWorkers;
 			}
