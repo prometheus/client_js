@@ -14,7 +14,7 @@
 
 'use strict';
 
-const Registry = require('../index').Registry;
+const { Counter, Registry } = require('../index');
 
 describe.each([
 	['Prometheus', Registry.PROMETHEUS_CONTENT_TYPE],
@@ -68,7 +68,7 @@ describe.each([
 
 	it('should allow blacklisting all metrics', async () => {
 		expect(await register.getMetricsAsJSON()).toHaveLength(0);
-		clearInterval(collectDefaultMetrics());
+		collectDefaultMetrics()();
 		register.clear();
 		expect(await register.getMetricsAsJSON()).toHaveLength(0);
 	});
@@ -143,5 +143,62 @@ describe.each([
 			expect(await register.getMetricsAsJSON()).not.toHaveLength(0);
 			expect(await registry.getMetricsAsJSON()).not.toHaveLength(0);
 		});
+	});
+});
+
+describe('collectDefaultMetrics stop', () => {
+	const { collectDefaultMetrics, register } = require('../index');
+
+	afterEach(() => {
+		jest.useRealTimers();
+		jest.restoreAllMocks();
+		register.clear();
+	});
+
+	it('should stop the timer and observers it started', () => {
+		jest.useFakeTimers();
+		const perf_hooks = require('perf_hooks');
+		const monitor = jest.spyOn(perf_hooks, 'monitorEventLoopDelay');
+		const disconnect = jest.spyOn(
+			perf_hooks.PerformanceObserver.prototype,
+			'disconnect',
+		);
+
+		const stop = collectDefaultMetrics();
+		expect(jest.getTimerCount()).toEqual(1);
+		stop();
+
+		expect(jest.getTimerCount()).toEqual(0);
+		// disable() returns false if the histogram is already disabled.
+		expect(monitor.mock.results[0].value.disable()).toBe(false);
+		expect(disconnect).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([
+		['the default registry', () => register],
+		['a custom registry', () => new Registry()],
+	])('should unregister its metrics from %s', (_, getRegistry) => {
+		const registry = getRegistry();
+		new Counter({ name: 'app_counter', help: 'help', registers: [registry] });
+
+		collectDefaultMetrics({ register: registry })();
+
+		expect(registry.getMetricsAsArray().map(m => m.name)).toEqual([
+			'app_counter',
+		]);
+	});
+
+	it('should leave the metrics of a later call registered', () => {
+		const stop = collectDefaultMetrics();
+		register.clear();
+		const stopLater = collectDefaultMetrics();
+		const count = register.getMetricsAsArray().length;
+
+		stop();
+		stop();
+
+		expect(register.getMetricsAsArray()).toHaveLength(count);
+		stopLater();
+		expect(register.getMetricsAsArray()).toHaveLength(0);
 	});
 });
