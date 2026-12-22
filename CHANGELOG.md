@@ -20,6 +20,7 @@ project adheres to [Semantic Versioning](http://semver.org/).
 - Organized default metrics
 - perf: Histogram rendering builds its export list straight from the store iterator instead of an intermediate array. Faster at high series counts on Node 24 and 26, can be slightly slower on Node 22
 - fix: Correct content type exported for cluster and worker mode.
+- fix: Do not retain gauges from terminated cluster workers; only cumulative metrics survive graceful shutdown (Fixes [#887](https://github.com/prometheus/client_js/issues/887))
 - perf: Remove truthy conditionals from default metric collectors
 - fix: Preserve zero-valued Counter exemplars
 - perf: Remove object and array fallback truthiness from core metric paths

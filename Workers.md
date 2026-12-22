@@ -54,7 +54,9 @@ ensure that the aggregator sees this data in between scrape intervals. For this 
 
 When a worker or cluster worker knows it is terminating, it can flush its latest telemetry to the
 aggregator. This orderly shutdown is the most memory efficient option, as the prometheus client
-can aggregate the data from all dead workers into a single data structure.
+can aggregate the data from all dead workers into a single data structure. Only cumulative metrics
+(counters, histograms, and the count and sum of summaries) are carried over: gauges describe
+current state, so the values from a terminated worker are not retained.
 
 ```javascript
 // In worker bootstrapping code:
