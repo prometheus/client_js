@@ -130,6 +130,36 @@ describe.each([
 				jest.useRealTimers();
 			});
 
+			it.each([
+				[1, 139_999_999, 1.139999999, 1],
+				[1, 140_000_000, 1.14, 1],
+				[1, 140_000_001, 1.140000001, 0],
+				// The total nanoseconds no longer fit in a safe integer.
+				[9_007_200, 1, 9_007_200 + 1e-9, 0],
+			])(
+				'should bucket a timer of %i s and %i ns',
+				async (seconds, ns, duration, expected) => {
+					const histogram = new Histogram({
+						name: 'request_duration_seconds',
+						help: 'test',
+						buckets: [1.14],
+						enableExemplars: regType === Registry.OPENMETRICS_CONTENT_TYPE,
+					});
+					const clock = jest.spyOn(process, 'hrtime');
+					try {
+						clock
+							.mockReturnValueOnce([0, 0])
+							.mockReturnValueOnce([seconds, ns]);
+						const end = histogram.startTimer();
+						expect(end()).toBe(duration);
+					} finally {
+						clock.mockRestore();
+					}
+					const bucket = getValueByLabel(1.14, (await histogram.get()).values);
+					expect(bucket.value).toBe(expected);
+				},
+			);
+
 			it('should time requests, end function should return time spent value', () => {
 				jest.useFakeTimers('modern');
 				jest.setSystemTime(0);
