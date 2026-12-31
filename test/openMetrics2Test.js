@@ -437,6 +437,39 @@ describe('OpenMetrics 2.0 (2.0.0-rc.1) Exposition and Content Negotiation', () =
 			const noAcceptOut = await reg.metrics({ accept: undefined });
 			expect(noAcceptOut).toBe(promOut);
 		});
+
+		it('resolves exposition options once per metrics() call across multiple metrics', async () => {
+			const reg = new Registry();
+			new Counter({
+				name: 'first_counter',
+				help: 'First counter',
+				registers: [reg],
+			}).inc(1);
+			new Gauge({
+				name: 'second_gauge',
+				help: 'Second gauge',
+				registers: [reg],
+			}).set(2);
+			new Counter({
+				name: 'third_counter',
+				help: 'Third counter',
+				registers: [reg],
+			}).inc(3);
+
+			const negotiateSpy = jest.spyOn(Registry, 'negotiate');
+			try {
+				const out = await reg.metrics({
+					accept: 'application/openmetrics-text;version=2.0.0',
+				});
+				expect(negotiateSpy).toHaveBeenCalledTimes(1);
+				expect(out).toContain('first_counter 1');
+				expect(out).toContain('second_gauge 2');
+				expect(out).toContain('third_counter 3');
+				expect(out.endsWith('# EOF\n')).toBe(true);
+			} finally {
+				negotiateSpy.mockRestore();
+			}
+		});
 	});
 
 	describe('Registry.aggregate with OpenMetrics 2.0', () => {
