@@ -170,6 +170,69 @@ describe('OpenMetrics 2.0 (2.0.0-rc.1) Exposition and Content Negotiation', () =
 				'application/openmetrics-text; version=2.0.0; charset=utf-8; escaping=allow-utf-8',
 			);
 		});
+
+		it('resolves the most specific matching clause per representation before comparing q-values', () => {
+			// Deprioritizing text/plain below */* selects OpenMetrics via */*
+			expect(negotiateAccept('text/plain;version=0.0.4;q=0.1, */*;q=0.9')).toBe(
+				'application/openmetrics-text; version=2.0.0-rc; charset=utf-8; escaping=underscores',
+			);
+
+			// Preserves explicit escaping on */* when OpenMetrics wins via */*
+			expect(
+				negotiateAccept(
+					'text/plain;version=0.0.4;q=0.1, */*;escaping=allow-utf-8;q=0.9',
+				),
+			).toBe(
+				'application/openmetrics-text; version=2.0.0-rc; charset=utf-8; escaping=allow-utf-8',
+			);
+
+			// Explicitly excluding text/plain with q=0 still allows OpenMetrics via */*
+			expect(negotiateAccept('text/plain;version=0.0.4;q=0, */*;q=0.9')).toBe(
+				'application/openmetrics-text; version=2.0.0-rc; charset=utf-8; escaping=underscores',
+			);
+
+			// Deprioritizing unversioned application/openmetrics-text below */* selects Prometheus
+			expect(
+				negotiateAccept('application/openmetrics-text;q=0.1, */*;q=0.9'),
+			).toBe('text/plain; version=0.0.4; charset=utf-8; escaping=underscores');
+
+			// Deprioritizing OM 0.0.1 below unversioned application/openmetrics-text selects OM 1.0.0
+			expect(
+				negotiateAccept(
+					'application/openmetrics-text;version=0.0.1;q=0.1, application/openmetrics-text;q=0.9',
+				),
+			).toBe(
+				'application/openmetrics-text; version=1.0.0; charset=utf-8; escaping=underscores',
+			);
+
+			// Wildcard tie (e.g. browser Accept header) still prefers Prometheus text fallback
+			expect(
+				negotiateAccept('text/html, application/xml;q=0.9, */*;q=0.8'),
+			).toBe('text/plain; version=0.0.4; charset=utf-8; escaping=underscores');
+
+			// Equal q-values prefer the more specific match over */*
+			expect(negotiateAccept('text/plain;version=0.0.4;q=0.8, */*;q=0.8')).toBe(
+				'text/plain; version=0.0.4; charset=utf-8; escaping=underscores',
+			);
+			expect(
+				negotiateAccept(
+					'application/openmetrics-text;version=2.0.0;q=0.8, */*;q=0.8',
+				),
+			).toBe(
+				'application/openmetrics-text; version=2.0.0; charset=utf-8; escaping=allow-utf-8',
+			);
+
+			// Transitive ordering when unversioned OpenMetrics is mixed with Prometheus
+			expect(
+				negotiateAccept('text/plain, application/openmetrics-text', [
+					Registry.OPENMETRICS_2_0_CONTENT_TYPE,
+					Registry.PROMETHEUS_CONTENT_TYPE,
+					Registry.OPENMETRICS_0_0_1_CONTENT_TYPE,
+				]),
+			).toBe(
+				'application/openmetrics-text; version=0.0.1; charset=utf-8; escaping=underscores',
+			);
+		});
 	});
 
 	describe('Counter in OpenMetrics 2.0 vs OpenMetrics 1.0', () => {
