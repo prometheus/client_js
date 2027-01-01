@@ -21,6 +21,26 @@ describe('Register', () => {
 	const contentTypeTestStr =
 		'application/openmetrics-text; version=42.0.0; charset=utf-8';
 	const expectedContentTypeErrStr = `Content type ${contentTypeTestStr} is unsupported`;
+	it('formats suffixed counters without renaming the shared counter', async () => {
+		const open = new Registry(Registry.OPENMETRICS_CONTENT_TYPE);
+		const plain = new Registry();
+		const { Counter } = require('../index');
+		const counter = new Counter({
+			name: 'jobs_total',
+			help: 'Jobs',
+			registers: [open, plain],
+		});
+		counter.inc();
+
+		const single = await open.getSingleMetricAsString('jobs_total');
+		expect(single).toEqual(
+			'# HELP jobs Jobs\n# TYPE jobs counter\njobs_total 1',
+		);
+		expect(await open.metrics()).toEqual(`${single}\n# EOF\n`);
+		expect(counter.name).toEqual('jobs_total');
+		expect(await plain.metrics()).toContain('# TYPE jobs_total counter');
+	});
+
 	it('should throw if set to an unsupported type', () => {
 		expect(() => {
 			register.setContentType(contentTypeTestStr);
