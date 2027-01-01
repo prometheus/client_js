@@ -422,6 +422,24 @@ describe('Register', () => {
 				expect(output[0].values.length).toEqual(2);
 			});
 
+			it('keeps default labels local to each JSON export', async () => {
+				const other = new Registry(regType);
+				const counter = new Counter({
+					name: 'jobs',
+					help: 'Jobs',
+					registers: [register, other],
+				});
+				counter.inc();
+				register.setDefaultLabels({ zone: 'east' });
+				other.setDefaultLabels({ zone: 'west' });
+
+				const [east] = await register.getMetricsAsJSON();
+				const [west] = await other.getMetricsAsJSON();
+				expect(east.values[0].labels).toEqual({ zone: 'east' });
+				expect(west.values[0].labels).toEqual({ zone: 'west' });
+				expect((await counter.get()).values[0].labels).toEqual({});
+			});
+
 			it('should add default labels to JSON', async () => {
 				register.registerMetric(getMetric());
 				register.setDefaultLabels({
