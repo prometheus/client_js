@@ -161,6 +161,41 @@ describe('Exemplars', () => {
 					});
 				}).toThrow('Label set size must be smaller than 128 UTF-8 chars');
 			});
+			it('should not store a rejected exemplar', async () => {
+				const registry = new Registry();
+				registry.setContentType(Registry.OPENMETRICS_CONTENT_TYPE);
+				const longLabels = { traceId: 'x'.repeat(200) };
+
+				const counterInstance = new Counter({
+					name: 'counter_rejected_exemplar_test',
+					help: 'help',
+					enableExemplars: true,
+					registers: [registry],
+				});
+				expect(() => {
+					counterInstance.inc({ exemplarLabels: longLabels });
+				}).toThrow('Label set size must be smaller than 128 UTF-8 chars');
+				expect(
+					(await counterInstance.get()).values[0].exemplar,
+				).toBeUndefined();
+
+				const histogramInstance = new Histogram({
+					name: 'histogram_rejected_exemplar_test',
+					help: 'help',
+					enableExemplars: true,
+					registers: [registry],
+				});
+				expect(() => {
+					histogramInstance.observe({
+						value: 0.5,
+						exemplarLabels: longLabels,
+					});
+				}).toThrow('Label set size must be smaller than 128 UTF-8 chars');
+
+				const metrics = await registry.metrics();
+				expect(metrics).toContain('counter_rejected_exemplar_test_total 1');
+				expect(metrics).not.toContain(' # {');
+			});
 
 			it('should time request, with exemplar', async () => {
 				jest.useFakeTimers('modern');
