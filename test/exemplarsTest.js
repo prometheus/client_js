@@ -142,6 +142,74 @@ describe('Exemplars', () => {
 				expect(await globalRegistry.metrics()).toMatchSnapshot();
 			});
 
+			it('should keep -1 bucket and +Inf exemplars separate', async () => {
+				const registry = new Registry();
+				registry.setContentType(Registry.OPENMETRICS_CONTENT_TYPE);
+				const histogramInstance = new Histogram({
+					name: 'histogram_negative_one_exemplar_test',
+					help: 'test',
+					buckets: [-10, -1, 0, 1, 10],
+					enableExemplars: true,
+					registers: [registry],
+				});
+
+				histogramInstance.observe({
+					value: -1,
+					exemplarLabels: { traceId: 'trace_neg_one' },
+				});
+
+				let vals = (await histogramInstance.get()).values;
+				expect(getValueByLabel(-1, vals).value).toEqual(1);
+				expect(getValueByLabel(-1, vals).exemplar.labelSet.traceId).toEqual(
+					'trace_neg_one',
+				);
+				expect(getValueByLabel(-1, vals).exemplar.value).toEqual(-1);
+				expect(getValueByLabel('+Inf', vals).value).toEqual(1);
+				expect(getValueByLabel('+Inf', vals).exemplar).toEqual(null);
+
+				histogramInstance.observe({
+					value: 100,
+					exemplarLabels: { traceId: 'trace_inf' },
+				});
+
+				vals = (await histogramInstance.get()).values;
+				expect(getValueByLabel(-1, vals).value).toEqual(1);
+				expect(getValueByLabel(-1, vals).exemplar.labelSet.traceId).toEqual(
+					'trace_neg_one',
+				);
+				expect(getValueByLabel(-1, vals).exemplar.value).toEqual(-1);
+				expect(getValueByLabel('+Inf', vals).value).toEqual(2);
+				expect(getValueByLabel('+Inf', vals).exemplar.labelSet.traceId).toEqual(
+					'trace_inf',
+				);
+				expect(getValueByLabel('+Inf', vals).exemplar.value).toEqual(100);
+			});
+
+			it('should not attach +Inf exemplar to -1 bucket when observing above all buckets first', async () => {
+				const registry = new Registry();
+				registry.setContentType(Registry.OPENMETRICS_CONTENT_TYPE);
+				const histogramInstance = new Histogram({
+					name: 'histogram_negative_one_exemplar_inf_first_test',
+					help: 'test',
+					buckets: [-10, -1, 0, 1, 10],
+					enableExemplars: true,
+					registers: [registry],
+				});
+
+				histogramInstance.observe({
+					value: 100,
+					exemplarLabels: { traceId: 'trace_inf' },
+				});
+
+				const vals = (await histogramInstance.get()).values;
+				expect(getValueByLabel(-1, vals).value).toEqual(0);
+				expect(getValueByLabel(-1, vals).exemplar).toEqual(null);
+				expect(getValueByLabel('+Inf', vals).value).toEqual(1);
+				expect(getValueByLabel('+Inf', vals).exemplar.labelSet.traceId).toEqual(
+					'trace_inf',
+				);
+				expect(getValueByLabel('+Inf', vals).exemplar.value).toEqual(100);
+			});
 			it('should throw if exemplar is too long', async () => {
 				const histogramInstance = new Histogram({
 					name: 'histogram_too_long_exemplar_test',

@@ -177,6 +177,40 @@ describe.each([
 				expect(count.value).toEqual(1);
 			});
 
+			it('should not count values above all buckets in a -1 bucket', async () => {
+				const histogram = new Histogram({
+					name: 'test_histogram_negative_one_bucket',
+					help: 'test',
+					buckets: [-10, -1, 0, 1, 10],
+				});
+				histogram.observe(100);
+
+				let values = (await histogram.get()).values;
+				expect(getValueByLabel(-10, values).value).toEqual(0);
+				expect(getValueByLabel(-1, values).value).toEqual(0);
+				expect(getValueByLabel(0, values).value).toEqual(0);
+				expect(getValueByLabel(1, values).value).toEqual(0);
+				expect(getValueByLabel(10, values).value).toEqual(0);
+				expect(getValueByLabel('+Inf', values).value).toEqual(1);
+				expect(
+					getValueByName('test_histogram_negative_one_bucket_sum', values)
+						.value,
+				).toEqual(100);
+				expect(
+					getValueByName('test_histogram_negative_one_bucket_count', values)
+						.value,
+				).toEqual(1);
+
+				histogram.observe(-1);
+				values = (await histogram.get()).values;
+				expect(getValueByLabel(-10, values).value).toEqual(0);
+				expect(getValueByLabel(-1, values).value).toEqual(1);
+				expect(getValueByLabel(0, values).value).toEqual(1);
+				expect(getValueByLabel(1, values).value).toEqual(1);
+				expect(getValueByLabel(10, values).value).toEqual(1);
+				expect(getValueByLabel('+Inf', values).value).toEqual(2);
+			});
+
 			it('should allow to be reset itself', async () => {
 				instance.observe(0.5);
 				let valuePair = getValueByName(
